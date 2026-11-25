@@ -1,5 +1,6 @@
 ﻿using ApiCatalogo_Galactico.Dtos;
 using ApiCatalogo_Galactico.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApiCatalogo_Galactico.Controllers
@@ -98,6 +99,7 @@ namespace ApiCatalogo_Galactico.Controllers
         }
 
         [HttpGet("{id:int}/expediente-piloto")]
+        [Authorize]
         public async Task<ActionResult<ExpedientePilotoDto>> ObtenerExpedientePiloto(int id)
         {
             var expediente = await _naveService.ObtenerExpedientePilotoAsync(id);

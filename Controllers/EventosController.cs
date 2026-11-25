@@ -1,5 +1,6 @@
 ﻿using ApiCatalogo_Galactico.Dtos;
 using ApiCatalogo_Galactico.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApiCatalogo_Galactico.Controllers
@@ -74,6 +75,7 @@ namespace ApiCatalogo_Galactico.Controllers
         }
 
         [HttpGet("{id:int}/despliegue-flota")]
+        [Authorize]
         public async Task<ActionResult<DespliegueFlotaEventoDto>> ObtenerDespliegueFlota(int id)
         {
             var reporte = await _naveService.ObtenerDespliegueFlotaAsync(id);
@@ -81,6 +83,7 @@ namespace ApiCatalogo_Galactico.Controllers
         }
 
         [HttpGet("{id:int}/refuerzos-disponibles")]
+        [Authorize]
         public async Task<ActionResult<IEnumerable<RefuerzoDisponibleDto>>> ObtenerRefuerzosDisponibles(
             int id,
             [FromQuery] int poderMinimo = 120)
