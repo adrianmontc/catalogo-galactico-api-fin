@@ -1,9 +1,9 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
+﻿using System.Security.Claims;
+using ApiCatalogo_Galactico.Dtos;
+using ApiCatalogo_Galactico.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ApiCatalogo_Galactico.Controllers;
 
@@ -11,57 +11,38 @@ namespace ApiCatalogo_Galactico.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly IConfiguration _config;
-    private readonly ILogger<AuthController> _logger;
+    private readonly IAuthService _auth;
 
-    public AuthController(IConfiguration config, ILogger<AuthController> logger)
+    public AuthController(IAuthService auth)
     {
-        _config = config;
-        _logger = logger;
+        _auth = auth;
     }
-
-    public record LoginDto(string Email, string Password);
 
     [HttpPost("login")]
     [AllowAnonymous]
-    public IActionResult Login([FromBody] LoginDto dto)
+    [EnableRateLimiting("login")]
+    public async Task<ActionResult<LoginRespuestaDto>> Login(LoginDto dto)
     {
-        if (dto.Email != "comandante@galactico.com" || dto.Password != "Galaxia123")
+        var respuesta = await _auth.LoginAsync(dto);
+
+        if (respuesta is null)
         {
-            _logger.LogWarning("Intento de login fallido para {Email}", dto.Email);
             return Unauthorized(new { mensaje = "Correo o contraseña incorrectos" });
         }
 
-        var jwtClave = _config["Jwt:Clave"]!;
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtClave));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        return Ok(respuesta);
+    }
 
-        var claims = new[]
-        {
-            new Claim("sub", "1"),
-            new Claim("email", dto.Email),
-            new Claim("name", "Comandante"),
-            new Claim("role", "Administrador")
-        };
-
-        var minutos = int.Parse(_config["Jwt:MinutosExpiracion"] ?? "30");
-        var expira = DateTime.UtcNow.AddMinutes(minutos);
-
-        var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Emisor"],
-            audience: _config["Jwt:Audiencia"],
-            claims: claims,
-            expires: expira,
-            signingCredentials: creds
-        );
-
-        _logger.LogInformation("Login exitoso para usuario 1 ({Email})", dto.Email);
-
+    [HttpGet("yo")]
+    [Authorize]
+    public ActionResult Yo()
+    {
         return Ok(new
         {
-            token = new JwtSecurityTokenHandler().WriteToken(token),
-            expira,
-            rol = "Administrador"
+            id = User.FindFirstValue("sub"),
+            email = User.FindFirstValue("email"),
+            nombre = User.FindFirstValue("name"),
+            rol = User.FindFirstValue("role")
         });
     }
 }
