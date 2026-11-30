@@ -20,7 +20,12 @@ public class ContextoPeticionMiddleware
     public async Task InvokeAsync(HttpContext contexto)
     {
         var correlationId = Guid.NewGuid().ToString("N")[..8];
-        contexto.Response.Headers[CabeceraCorrelacion] = correlationId;
+        contexto.Items["CorrelationId"] = correlationId;
+        contexto.Response.OnStarting(() =>
+        {
+            contexto.Response.Headers[CabeceraCorrelacion] = correlationId;
+            return Task.CompletedTask;
+        });
 
         var ip = contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocido";
         var agente = contexto.Request.Headers.UserAgent.ToString();
@@ -45,13 +50,25 @@ public class ContextoPeticionMiddleware
                 reloj.Stop();
                 var usuario = contexto.User.FindFirst("sub")?.Value ?? "anonimo";
 
-                _logger.LogInformation(
-                    "{Metodo} {Ruta} respondió {Estado} en {DuracionMs} ms (usuario {UsuarioId})",
-                    contexto.Request.Method,
-                    contexto.Request.Path.Value,
-                    contexto.Response.StatusCode,
-                    reloj.ElapsedMilliseconds,
-                    usuario);
+                if (contexto.Response.StatusCode == StatusCodes.Status403Forbidden)
+                {
+                    _logger.LogWarning(
+                        "Acceso denegado (403) al recurso {Metodo} {Ruta} en {DuracionMs} ms (usuario {UsuarioId})",
+                        contexto.Request.Method,
+                        contexto.Request.Path.Value,
+                        reloj.ElapsedMilliseconds,
+                        usuario);
+                }
+                else
+                {
+                    _logger.LogInformation(
+                        "{Metodo} {Ruta} respondió {Estado} en {DuracionMs} ms (usuario {UsuarioId})",
+                        contexto.Request.Method,
+                        contexto.Request.Path.Value,
+                        contexto.Response.StatusCode,
+                        reloj.ElapsedMilliseconds,
+                        usuario);
+                }
             }
         }
     }
